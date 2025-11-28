@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>맛집 리뷰 - 음식점 평가 앱 (지도 통합)</title>
+    <!-- 네이버 지도 API - geocoder 서브 모듈 포함 -->
+    <script type="text/javascript" src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpClientId=tjv22e0364&submodules=geocoder"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .search-section {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .search-input {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .filter-section {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .filter-btn {
+            padding: 8px 16px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+
+        .filter-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .content {
+            display: grid;
+            grid-template-columns: 600px 1fr 400px;
+            gap: 20px;
+        }
+
+        @media (max-width: 1400px) {
+            .content {
+                grid-template-columns: 1fr 1fr;
+            }
+            .map-section {
+                grid-column: 1 / -1;
+            }
+        }
+
+        @media (max-width: 968px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .section {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .section h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .map-container {
+            width: 100%;
+            height: 600px;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .restaurant-list {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .restaurant-card {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+
+        .restaurant-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            border-color: #667eea;
+        }
+
+        .restaurant-card.selected {
+            border-color: #667eea;
+            background: #f0f4ff;
+        }
+
+        .restaurant-name {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .restaurant-info {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 5px;
+        }
+
+        .restaurant-category {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            margin-top: 8px;
+        }
+
+        .rating-display {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .stars {
+            color: #ffd700;
+            font-size: 1.2em;
+        }
+
+        .rating-form {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .star-rating {
+            display: flex;
+            gap: 5px;
+            font-size: 2em;
+            cursor: pointer;
+        }
+
+        .star {
+            color: #ddd;
+            transition: all 0.2s;
+        }
+
+        .star.active,
+        .star:hover {
+            color: #ffd700;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            resize: vertical;
+            min-height: 100px;
+            font-family: inherit;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .review-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .review-card {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+
+        .review-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .review-author {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .review-date {
+            color: #999;
+            font-size: 0.85em;
+        }
+
+        .review-text {
+            color: #666;
+            line-height: 1.6;
+            margin-top: 10px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .empty-state-icon {
+            font-size: 3em;
+            margin-bottom: 15px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .success {
+            background: #efe;
+            color: #3c3;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .auth-section {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .auth-input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .user-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            background: #f0f4ff;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        /* 네이버 지도 마커 커스텀 */
+        .custom-marker {
+            background: white;
+            padding: 8px 12px;
+            border-radius: 20px;
+            border: 2px solid #667eea;
+            font-weight: 600;
+            color: #667eea;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            white-space: nowrap;
+        }
+
+        .custom-marker.selected {
+            background: #667eea;
+            color: white;
+        }
+
+        /* 인포윈도우 스타일 */
+        .info-window {
+            padding: 15px;
+            min-width: 200px;
+        }
+
+        .info-window h3 {
+            margin-bottom: 10px;
+            color: #667eea;
+        }
+
+        .info-window p {
+            margin: 5px 0;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        /* 스크롤바 스타일링 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #667eea;
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #764ba2;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🍽️ 맛집 리뷰 with 지도</h1>
+            
+            <div id="authSection" class="auth-section">
+                <div id="loginForm">
+                    <h3 style="margin-bottom: 15px;">로그인 / 회원가입</h3>
+                    <input type="email" id="emailInput" class="auth-input" placeholder="이메일">
+                    <input type="password" id="passwordInput" class="auth-input" placeholder="비밀번호">
+                    <div style="display: flex; gap: 10px;">
+                        <button class="btn btn-primary" onclick="login()">로그인</button>
+                        <button class="btn btn-secondary" onclick="signup()">회원가입</button>
+                    </div>
+                </div>
+                <div id="userInfo" style="display: none;">
+                    <div class="user-info">
+                        <span>👤 <strong id="userEmail"></strong></span>
+                        <button class="btn btn-secondary" onclick="logout()">로그아웃</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="search-section">
+                <input type="text" id="locationInput" class="search-input" placeholder="지역을 입력하세요 (예: 강남, 홍대)">
+                <input type="text" id="queryInput" class="search-input" placeholder="음식점 이름 또는 음식 종류">
+                <button class="btn btn-primary" onclick="searchRestaurants()">🔍 검색</button>
+            </div>
+
+            <div class="filter-section">
+                <button class="filter-btn active" data-category="all" onclick="filterCategory('all')">전체</button>
+                <button class="filter-btn" data-category="한식" onclick="filterCategory('한식')">한식</button>
+                <button class="filter-btn" data-category="중식" onclick="filterCategory('중식')">중식</button>
+                <button class="filter-btn" data-category="일식" onclick="filterCategory('일식')">일식</button>
+                <button class="filter-btn" data-category="양식" onclick="filterCategory('양식')">양식</button>
+                <button class="filter-btn" data-category="카페" onclick="filterCategory('카페')">카페</button>
+            </div>
+
+            <div id="message"></div>
+        </header>
+
+        <div class="content">
+            <div class="section map-section">
+                <h2>🗺️ 지도</h2>
+                <div id="map" class="map-container"></div>
+            </div>
+
+            <div class="section">
+                <h2>🏪 음식점 목록</h2>
+                <div class="stat-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="totalRestaurants">0</div>
+                        <div class="stat-label">검색 결과</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="totalReviews">0</div>
+                        <div class="stat-label">전체 리뷰</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="avgRating">0.0</div>
+                        <div class="stat-label">평균 평점</div>
+                    </div>
+                </div>
+                <div id="restaurantList" class="restaurant-list">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🔍</div>
+                        <p>지역과 음식점을 검색해보세요!</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <h2>⭐ 리뷰 작성 & 보기</h2>
+                <div id="reviewSection">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📝</div>
+                        <p>음식점을 선택하면 리뷰를 작성할 수 있습니다</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+        import { getFirestore, collection, addDoc, getDocs, query, where, orderBy, doc, updateDoc, deleteDoc, Timestamp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+
+        // Firebase 설정
+        const firebaseConfig = {
+            apiKey: "AIzaSyBsIydVLeOhY_6ZUJK8u8jgNjmt9m061X8",
+            authDomain: "bfbfbf-cd5fb.firebaseapp.com",
+            projectId: "bfbfbf-cd5fb",
+            storageBucket: "bfbfbf-cd5fb.firebasestorage.app",
+            messagingSenderId: "913823169304",
+            appId: "1:913823169304:web:285b5e32b44dd28be87c6d"
+        };
+
+        // Firebase 초기화
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // 전역 변수
+        window.auth = auth;
+        window.db = db;
+        window.currentUser = null;
+        window.selectedRestaurant = null;
+        window.allRestaurants = [];
+        window.currentCategory = 'all';
+        window.map = null;
+        window.markers = [];
+        window.infoWindows = [];
+
+        // 네이버 지도 초기화
+        function initMap() {
+            const mapOptions = {
+                center: new naver.maps.LatLng(37.5665, 126.9780), // 서울 중심
+                zoom: 13,
+                zoomControl: true,
+                zoomControlOptions: {
+                    position: naver.maps.Position.TOP_RIGHT
+                },
+                mapTypeControl: true
+            };
+
+            window.map = new naver.maps.Map('map', mapOptions);
+            
+            // 지도 클릭 시 인포윈도우 닫기
+            naver.maps.Event.addListener(window.map, 'click', function() {
+                closeAllInfoWindows();
+            });
+        }
+
+        // 모든 인포윈도우 닫기
+        function closeAllInfoWindows() {
+            window.infoWindows.forEach(infoWindow => {
+                if (infoWindow) infoWindow.close();
+            });
+        }
+
+        // 모든 마커 제거
+        function clearMarkers() {
+            window.markers.forEach(marker => marker.setMap(null));
+            window.markers = [];
+            window.infoWindows = [];
+        }
+
+        // 인증 상태 확인
+        onAuthStateChanged(auth, (user) => {
+            window.currentUser = user;
+            if (user) {
+                document.getElementById('loginForm').style.display = 'none';
+                document.getElementById('userInfo').style.display = 'block';
+                document.getElementById('userEmail').textContent = user.email;
+            } else {
+                document.getElementById('loginForm').style.display = 'block';
+                document.getElementById('userInfo').style.display = 'none';
+            }
+        });
+
+        // 회원가입
+        window.signup = async function() {
+            const email = document.getElementById('emailInput').value;
+            const password = document.getElementById('passwordInput').value;
+
+            if (!email || !password) {
+                showMessage('이메일과 비밀번호를 입력해주세요', 'error');
+                return;
+            }
+
+            try {
+                await createUserWithEmailAndPassword(auth, email, password);
+                showMessage('회원가입이 완료되었습니다!', 'success');
+                document.getElementById('emailInput').value = '';
+                document.getElementById('passwordInput').value = '';
+            } catch (error) {
+                showMessage('회원가입 실패: ' + error.message, 'error');
+            }
+        };
+
+        // 로그인
+        window.login = async function() {
+            const email = document.getElementById('emailInput').value;
+            const password = document.getElementById('passwordInput').value;
+
+            if (!email || !password) {
+                showMessage('이메일과 비밀번호를 입력해주세요', 'error');
+                return;
+            }
+
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                showMessage('로그인 성공!', 'success');
+                document.getElementById('emailInput').value = '';
+                document.getElementById('passwordInput').value = '';
+            } catch (error) {
+                showMessage('로그인 실패: ' + error.message, 'error');
+            }
+        };
+
+        // 로그아웃
+        window.logout = async function() {
+            try {
+                await signOut(auth);
+                showMessage('로그아웃되었습니다', 'success');
+                window.selectedRestaurant = null;
+                document.getElementById('reviewSection').innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📝</div>
+                        <p>음식점을 선택하면 리뷰를 작성할 수 있습니다</p>
+                    </div>
+                `;
+            } catch (error) {
+                showMessage('로그아웃 실패: ' + error.message, 'error');
+            }
+        };
+
+        // 음식점 검색
+        window.searchRestaurants = async function() {
+            const location = document.getElementById('locationInput').value.trim();
+            const query = document.getElementById('queryInput').value.trim();
+
+            if (!location && !query) {
+                showMessage('지역 또는 음식점 이름을 입력해주세요', 'error');
+                return;
+            }
+
+            const searchQuery = location ? `${location} ${query || '맛집'}` : query;
+            
+            document.getElementById('restaurantList').innerHTML = '<div class="loading">검색 중...</div>';
+
+            try {
+                // 실제 네이버 지역 검색 API 호출 (서버를 통해)
+                const response = await fetch(`http://localhost:3000/api/search/local?query=${encodeURIComponent(searchQuery)}&display=15`);
+                
+                if (!response.ok) {
+                    throw new Error('검색 API 호출 실패');
+                }
+                
+                const data = await response.json();
+                
+                // 네이버 API 응답을 앱 형식으로 변환하고 좌표 추가
+                const restaurants = await Promise.all(data.items.map(async (item, index) => {
+                    // 카테고리 추출 (네이버 API의 category 필드 사용)
+                    const category = extractCategory(item.category);
+                    
+                    // 주소를 좌표로 변환
+                    let coords = null;
+                    try {
+                        coords = await geocodeAddress(item.roadAddress || item.address);
+                    } catch (error) {
+                        console.log('좌표 변환 실패:', item.title);
+                    }
+                    
+                    return {
+                        id: `restaurant_${Date.now()}_${index}`,
+                        title: item.title,
+                        category: category,
+                        address: item.address,
+                        roadAddress: item.roadAddress,
+                        telephone: item.telephone || '정보 없음',
+                        lat: coords ? coords.lat : null,
+                        lng: coords ? coords.lng : null,
+                        mapx: item.mapx,
+                        mapy: item.mapy
+                    };
+                }));
+                
+                // 좌표가 있는 음식점만 필터링
+                const validRestaurants = restaurants.filter(r => r.lat && r.lng);
+                
+                window.allRestaurants = validRestaurants;
+                displayRestaurants(validRestaurants);
+                displayMarkersOnMap(validRestaurants);
+                updateStats();
+                
+                // 첫 번째 음식점으로 지도 이동
+                if (validRestaurants.length > 0) {
+                    window.map.setCenter(new naver.maps.LatLng(validRestaurants[0].lat, validRestaurants[0].lng));
+                    window.map.setZoom(14);
+                }
+                
+                showMessage(`${validRestaurants.length}개의 음식점을 찾았습니다`, 'success');
+            } catch (error) {
+                console.error('검색 오류:', error);
+                // 에러 발생 시 데모 데이터 사용
+                showMessage('실제 검색 API 연결 실패. 데모 데이터를 표시합니다.', 'error');
+                const demoData = await generateDemoRestaurantsWithCoords(searchQuery, location);
+                window.allRestaurants = demoData;
+                displayRestaurants(demoData);
+                displayMarkersOnMap(demoData);
+                updateStats();
+                
+                if (demoData.length > 0 && demoData[0].lat && demoData[0].lng) {
+                    window.map.setCenter(new naver.maps.LatLng(demoData[0].lat, demoData[0].lng));
+                    window.map.setZoom(14);
+                }
+            }
+        };
+
+        // 카테고리 추출 함수
+        function extractCategory(categoryString) {
+            // 네이버 API의 카테고리 문자열에서 음식 카테고리 추출
+            if (!categoryString) return '기타';
+            
+            if (categoryString.includes('한식')) return '한식';
+            if (categoryString.includes('중식')) return '중식';
+            if (categoryString.includes('일식')) return '일식';
+            if (categoryString.includes('양식')) return '양식';
+            if (categoryString.includes('카페') || categoryString.includes('커피')) return '카페';
+            if (categoryString.includes('치킨')) return '치킨';
+            if (categoryString.includes('분식')) return '분식';
+            if (categoryString.includes('베이커리')) return '카페';
+            if (categoryString.includes('아시아')) return '아시아음식';
+            
+            return '기타';
+        }
+
+        // 좌표가 포함된 데모 데이터 생성
+        async function generateDemoRestaurantsWithCoords(searchQuery, location) {
+            const categories = ['한식', '중식', '일식', '양식', '카페'];
+            const names = ['맛있는집', '행복한집', '즐거운집', '따뜻한집', '신선한집', '정성스런집'];
+            const results = [];
+
+            // 입력된 지역의 좌표를 가져옵니다 (Geocoding)
+            let centerLat = 37.5665;
+            let centerLng = 126.9780;
+
+            if (location) {
+                try {
+                    const coords = await geocodeAddress(location);
+                    if (coords) {
+                        centerLat = coords.lat;
+                        centerLng = coords.lng;
+                    }
+                } catch (error) {
+                    console.log('Geocoding failed, using default coordinates');
+                }
+            }
+
+            for (let i = 0; i < 10; i++) {
+                const category = categories[Math.floor(Math.random() * categories.length)];
+                const name = names[Math.floor(Math.random() * names.length)];
+                
+                // 중심 좌표 주변에 랜덤하게 위치 생성 (약 ±0.01도 범위)
+                const lat = centerLat + (Math.random() - 0.5) * 0.02;
+                const lng = centerLng + (Math.random() - 0.5) * 0.02;
+                
+                results.push({
+                    id: `restaurant_${Date.now()}_${i}`,
+                    title: `${name} ${category}`,
+                    category: category,
+                    address: `서울시 강남구 테헤란로 ${100 + i}`,
+                    roadAddress: `서울시 강남구 테헤란로 ${100 + i}`,
+                    telephone: `02-${1000 + i}-${2000 + i}`,
+                    lat: lat,
+                    lng: lng
+                });
+            }
+
+            return results;
+        }
+
+        // 주소를 좌표로 변환 (Geocoding)
+        function geocodeAddress(address) {
+            return new Promise((resolve, reject) => {
+                naver.maps.Service.geocode({
+                    query: address
+                }, function(status, response) {
+                    if (status === naver.maps.Service.Status.ERROR) {
+                        reject(new Error('Geocoding failed'));
+                        return;
+                    }
+
+                    if (response.v2.meta.totalCount === 0) {
+                        reject(new Error('No results found'));
+                        return;
+                    }
+
+                    const result = response.v2.addresses[0];
+                    resolve({
+                        lat: parseFloat(result.y),
+                        lng: parseFloat(result.x)
+                    });
+                });
+            });
+        }
+
+        // 지도에 마커 표시
+        function displayMarkersOnMap(restaurants) {
+            clearMarkers();
+
+            restaurants.forEach((restaurant, index) => {
+                if (!restaurant.lat || !restaurant.lng) return;
+
+                const position = new naver.maps.LatLng(restaurant.lat, restaurant.lng);
+                
+                // 마커 생성
+                const marker = new naver.maps.Marker({
+                    position: position,
+                    map: window.map,
+                    title: cleanTitle(restaurant.title),
+                    icon: {
+                        content: `<div class="custom-marker" id="marker_${restaurant.id}">${cleanTitle(restaurant.title)}</div>`,
+                        anchor: new naver.maps.Point(50, 30)
+                    }
+                });
+
+                // 인포윈도우 생성
+                const infoWindow = new naver.maps.InfoWindow({
+                    content: `
+                        <div class="info-window">
+                            <h3>${cleanTitle(restaurant.title)}</h3>
+                            <p>📍 ${restaurant.address}</p>
+                            <p>📞 ${restaurant.telephone || '정보 없음'}</p>
+                            <p><span class="restaurant-category" style="margin: 0;">${restaurant.category}</span></p>
+                        </div>
+                    `,
+                    borderWidth: 0,
+                    backgroundColor: 'white',
+                    borderRadius: '10px',
+                    boxShadow: '0 4px 15px rgba(0,0,0,0.2)'
+                });
+
+                // 마커 클릭 이벤트
+                naver.maps.Event.addListener(marker, 'click', function() {
+                    closeAllInfoWindows();
+                    infoWindow.open(window.map, marker);
+                    selectRestaurantById(restaurant.id);
+                });
+
+                window.markers.push(marker);
+                window.infoWindows.push(infoWindow);
+            });
+
+            // 지도 범위를 모든 마커가 보이도록 조정
+            if (restaurants.length > 0) {
+                const bounds = new naver.maps.LatLngBounds();
+                restaurants.forEach(restaurant => {
+                    if (restaurant.lat && restaurant.lng) {
+                        bounds.extend(new naver.maps.LatLng(restaurant.lat, restaurant.lng));
+                    }
+                });
+                window.map.fitBounds(bounds);
+            }
+        }
+
+        // 음식점 목록 표시
+        function displayRestaurants(restaurants) {
+            const container = document.getElementById('restaurantList');
+            
+            if (restaurants.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🔍</div>
+                        <p>검색 결과가 없습니다</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = restaurants.map(restaurant => `
+                <div class="restaurant-card" id="card_${restaurant.id}" onclick="selectRestaurantById('${restaurant.id}')">
+                    <div class="restaurant-name">${cleanTitle(restaurant.title)}</div>
+                    <div class="restaurant-info">📍 ${restaurant.address || restaurant.roadAddress}</div>
+                    <div class="restaurant-info">📞 ${restaurant.telephone || '정보 없음'}</div>
+                    <span class="restaurant-category">${restaurant.category}</span>
+                    <div class="rating-display" id="rating_${restaurant.id}">
+                        <span class="stars">⭐</span>
+                        <span>평가 대기 중</span>
+                    </div>
+                </div>
+            `).join('');
+
+            // 각 음식점의 평균 평점 로드
+            restaurants.forEach(restaurant => {
+                loadAverageRating(restaurant.id);
+            });
+        }
+
+        // HTML 태그 제거
+        function cleanTitle(title) {
+            return title.replace(/<[^>]*>/g, '');
+        }
+
+        // ID로 음식점 선택
+        window.selectRestaurantById = async function(restaurantId) {
+            window.selectedRestaurant = window.allRestaurants.find(r => r.id === restaurantId);
+            
+            if (!window.selectedRestaurant) return;
+
+            // 선택된 카드 하이라이트
+            document.querySelectorAll('.restaurant-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            const selectedCard = document.getElementById(`card_${restaurantId}`);
+            if (selectedCard) {
+                selectedCard.classList.add('selected');
+                selectedCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+
+            // 마커 하이라이트
+            document.querySelectorAll('.custom-marker').forEach(marker => {
+                marker.classList.remove('selected');
+            });
+            const selectedMarker = document.getElementById(`marker_${restaurantId}`);
+            if (selectedMarker) {
+                selectedMarker.classList.add('selected');
+            }
+
+            // 지도 중심 이동
+            if (window.selectedRestaurant.lat && window.selectedRestaurant.lng) {
+                window.map.setCenter(new naver.maps.LatLng(
+                    window.selectedRestaurant.lat, 
+                    window.selectedRestaurant.lng
+                ));
+                window.map.setZoom(16);
+            }
+
+            // 리뷰 섹션 표시
+            await displayReviewSection();
+        };
+
+        // 리뷰 섹션 표시
+        async function displayReviewSection() {
+            const restaurant = window.selectedRestaurant;
+            const reviewSection = document.getElementById('reviewSection');
+
+            if (!window.currentUser) {
+                reviewSection.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🔒</div>
+                        <p>리뷰를 작성하려면 로그인해주세요</p>
+                    </div>
+                `;
+                return;
+            }
+
+            reviewSection.innerHTML = `
+                <h3 style="margin-bottom: 15px;">${cleanTitle(restaurant.title)}</h3>
+                
+                <div class="rating-form">
+                    <div class="form-group">
+                        <label>평점</label>
+                        <div class="star-rating" id="starRating">
+                            ${[1,2,3,4,5].map(i => `<span class="star" data-rating="${i}" onclick="setRating(${i})">★</span>`).join('')}
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>리뷰 내용</label>
+                        <textarea id="reviewText" placeholder="음식점에 대한 솔직한 리뷰를 작성해주세요..."></textarea>
+                    </div>
+                    <button class="btn btn-primary" onclick="submitReview()">리뷰 등록</button>
+                </div>
+
+                <h3 style="margin: 20px 0 15px 0;">💬 리뷰 목록</h3>
+                <div id="reviewList" class="review-list">
+                    <div class="loading">리뷰를 불러오는 중...</div>
+                </div>
+            `;
+
+            await loadReviews(restaurant.id);
+        }
+
+        // 평점 설정
+        window.setRating = function(rating) {
+            window.currentRating = rating;
+            const stars = document.querySelectorAll('#starRating .star');
+            stars.forEach((star, index) => {
+                if (index < rating) {
+                    star.classList.add('active');
+                } else {
+                    star.classList.remove('active');
+                }
+            });
+        };
+
+        // 리뷰 제출
+        window.submitReview = async function() {
+            if (!window.currentUser) {
+                showMessage('로그인이 필요합니다', 'error');
+                return;
+            }
+
+            if (!window.selectedRestaurant) {
+                showMessage('음식점을 선택해주세요', 'error');
+                return;
+            }
+
+            if (!window.currentRating) {
+                showMessage('평점을 선택해주세요', 'error');
+                return;
+            }
+
+            const reviewText = document.getElementById('reviewText').value.trim();
+            if (!reviewText) {
+                showMessage('리뷰 내용을 입력해주세요', 'error');
+                return;
+            }
+
+            try {
+                await addDoc(collection(db, 'reviews'), {
+                    restaurantId: window.selectedRestaurant.id,
+                    restaurantName: cleanTitle(window.selectedRestaurant.title),
+                    userId: window.currentUser.uid,
+                    userEmail: window.currentUser.email,
+                    rating: window.currentRating,
+                    text: reviewText,
+                    createdAt: Timestamp.now()
+                });
+
+                showMessage('리뷰가 등록되었습니다!', 'success');
+                
+                // 폼 초기화
+                document.getElementById('reviewText').value = '';
+                window.currentRating = 0;
+                document.querySelectorAll('#starRating .star').forEach(star => {
+                    star.classList.remove('active');
+                });
+
+                // 리뷰 목록 새로고침
+                await loadReviews(window.selectedRestaurant.id);
+                await loadAverageRating(window.selectedRestaurant.id);
+                await updateStats();
+            } catch (error) {
+                showMessage('리뷰 등록 실패: ' + error.message, 'error');
+            }
+        };
+
+        // 리뷰 불러오기
+        async function loadReviews(restaurantId) {
+            try {
+                const q = query(
+                    collection(db, 'reviews'),
+                    where('restaurantId', '==', restaurantId),
+                    orderBy('createdAt', 'desc')
+                );
+                
+                const querySnapshot = await getDocs(q);
+                const reviews = [];
+                querySnapshot.forEach((doc) => {
+                    reviews.push({ id: doc.id, ...doc.data() });
+                });
+
+                const reviewList = document.getElementById('reviewList');
+                
+                if (reviews.length === 0) {
+                    reviewList.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">💭</div>
+                            <p>아직 리뷰가 없습니다. 첫 리뷰를 작성해보세요!</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                reviewList.innerHTML = reviews.map(review => `
+                    <div class="review-card">
+                        <div class="review-header">
+                            <div>
+                                <div class="review-author">${review.userEmail.split('@')[0]}</div>
+                                <div class="stars">${'⭐'.repeat(review.rating)}</div>
+                            </div>
+                            <div class="review-date">${formatDate(review.createdAt)}</div>
+                        </div>
+                        <div class="review-text">${review.text}</div>
+                        ${review.userId === window.currentUser.uid ? `
+                            <button class="btn btn-secondary" style="margin-top: 10px; padding: 8px 16px;" onclick="deleteReview('${review.id}')">삭제</button>
+                        ` : ''}
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('리뷰 로드 실패:', error);
+                document.getElementById('reviewList').innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">❌</div>
+                        <p>리뷰를 불러오는데 실패했습니다</p>
+                    </div>
+                `;
+            }
+        }
+
+        // 평균 평점 불러오기
+        async function loadAverageRating(restaurantId) {
+            try {
+                const q = query(
+                    collection(db, 'reviews'),
+                    where('restaurantId', '==', restaurantId)
+                );
+                
+                const querySnapshot = await getDocs(q);
+                const ratings = [];
+                querySnapshot.forEach((doc) => {
+                    ratings.push(doc.data().rating);
+                });
+
+                const ratingElement = document.getElementById(`rating_${restaurantId}`);
+                if (ratingElement) {
+                    if (ratings.length > 0) {
+                        const avgRating = (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1);
+                        ratingElement.innerHTML = `
+                            <span class="stars">${'⭐'.repeat(Math.round(avgRating))}</span>
+                            <span><strong>${avgRating}</strong> (${ratings.length}개 리뷰)</span>
+                        `;
+                    } else {
+                        ratingElement.innerHTML = `
+                            <span class="stars">⭐</span>
+                            <span>평가 없음</span>
+                        `;
+                    }
+                }
+            } catch (error) {
+                console.error('평균 평점 로드 실패:', error);
+            }
+        }
+
+        // 리뷰 삭제
+        window.deleteReview = async function(reviewId) {
+            if (!confirm('리뷰를 삭제하시겠습니까?')) return;
+
+            try {
+                await deleteDoc(doc(db, 'reviews', reviewId));
+                showMessage('리뷰가 삭제되었습니다', 'success');
+                await loadReviews(window.selectedRestaurant.id);
+                await loadAverageRating(window.selectedRestaurant.id);
+                await updateStats();
+            } catch (error) {
+                showMessage('리뷰 삭제 실패: ' + error.message, 'error');
+            }
+        };
+
+        // 통계 업데이트
+        async function updateStats() {
+            try {
+                const querySnapshot = await getDocs(collection(db, 'reviews'));
+                const allRatings = [];
+                querySnapshot.forEach((doc) => {
+                    allRatings.push(doc.data().rating);
+                });
+
+                document.getElementById('totalRestaurants').textContent = window.allRestaurants.length;
+                document.getElementById('totalReviews').textContent = allRatings.length;
+                
+                if (allRatings.length > 0) {
+                    const avgRating = (allRatings.reduce((a, b) => a + b, 0) / allRatings.length).toFixed(1);
+                    document.getElementById('avgRating').textContent = avgRating;
+                } else {
+                    document.getElementById('avgRating').textContent = '0.0';
+                }
+            } catch (error) {
+                console.error('통계 업데이트 실패:', error);
+            }
+        }
+
+        // 카테고리 필터
+        window.filterCategory = function(category) {
+            window.currentCategory = category;
+            
+            // 버튼 활성화 상태 변경
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            // 필터링
+            if (category === 'all') {
+                displayRestaurants(window.allRestaurants);
+                displayMarkersOnMap(window.allRestaurants);
+            } else {
+                const filtered = window.allRestaurants.filter(r => r.category === category);
+                displayRestaurants(filtered);
+                displayMarkersOnMap(filtered);
+            }
+        };
+
+        // 날짜 포맷
+        function formatDate(timestamp) {
+            if (!timestamp) return '';
+            const date = timestamp.toDate();
+            const now = new Date();
+            const diff = now - date;
+            
+            const minutes = Math.floor(diff / 60000);
+            const hours = Math.floor(diff / 3600000);
+            const days = Math.floor(diff / 86400000);
+
+            if (minutes < 1) return '방금 전';
+            if (minutes < 60) return `${minutes}분 전`;
+            if (hours < 24) return `${hours}시간 전`;
+            if (days < 7) return `${days}일 전`;
+            
+            return date.toLocaleDateString('ko-KR');
+        }
+
+        // 메시지 표시
+        function showMessage(text, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.className = type;
+            messageDiv.textContent = text;
+            messageDiv.style.display = 'block';
+            
+            setTimeout(() => {
+                messageDiv.style.display = 'none';
+            }, 3000);
+        }
+
+        // 페이지 로드 시 초기화
+        window.addEventListener('load', function() {
+            initMap();
+            updateStats();
+        });
+    </script>
+</body>
+</html>
